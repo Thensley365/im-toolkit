@@ -49,3 +49,10 @@ With the split, the app code is frozen and only your data flows through.
 
 If IM Toolkit is already on your Home Screen, remove it and re-add it once
 after uploading — that picks up the new app icon and true offline mode.
+
+## Update banner (added 2026-12-05)
+
+Every build now also writes **sw.js** (stamped from `sw-template.js` with a
+new build id). **Upload sw.js together with index.html every time.** Installed
+copies then show an "Updated content available — Refresh" banner instead of
+silently serving the old version. Edit `sw-template.js`, never `sw.js`.

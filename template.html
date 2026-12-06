@@ -136,6 +136,17 @@ main{padding:12px 14px calc(96px + var(--safe-b)); max-width:820px; margin:0 aut
 .srow .cnt{color:var(--muted); font-size:13px; background:var(--chip); padding:2px 9px; border-radius:20px}
 .srow .chev{color:var(--muted); font-size:18px}
 
+/* Specialty tiles */
+.sgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.stile{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px;
+  display:flex; flex-direction:column; gap:8px; cursor:pointer; min-height:96px; justify-content:space-between;
+  transition:transform .12s, border-color .12s}
+.stile:active{transform:scale(.97)}
+.stile:hover{border-color:var(--accent)}
+.stile .em{font-size:26px; line-height:1}
+.stile .snm{font-weight:700; font-size:15px; line-height:1.2}
+.stile .cnt{align-self:flex-start; color:var(--muted); font-size:12px; background:var(--chip); padding:2px 9px; border-radius:20px}
+
 /* Note list */
 .nlist{display:flex; flex-direction:column; gap:1px; background:var(--line); border-radius:16px; overflow:hidden; border:1px solid var(--line)}
 .nrow{background:var(--card); padding:13px 14px; display:flex; align-items:center; gap:10px; cursor:pointer}
@@ -199,6 +210,16 @@ nav.tabs button .ti{font-size:21px}
 nav.tabs button.active{color:var(--accent)}
 
 .foot{color:var(--muted); font-size:12px; text-align:center; margin:20px 6px 0}
+
+/* "Update available" banner — shown when a new build's service worker is waiting (2026-12-05) */
+#updBar{position:fixed; left:12px; right:12px; bottom:calc(72px + var(--safe-b)); z-index:55; display:none;
+  align-items:center; gap:10px; padding:10px 12px; border-radius:14px; background:var(--accent); color:var(--accent-ink);
+  font-size:14px; font-weight:600; box-shadow:0 6px 24px rgba(0,0,0,.25); max-width:520px; margin:0 auto}
+#updBar.show{display:flex}
+#updBar span{flex:1}
+#updBar button{border:none; border-radius:10px; padding:7px 12px; font-weight:700; font-size:13px; cursor:pointer}
+#updGo{background:var(--accent-ink); color:var(--accent)}
+#updX{background:transparent; color:var(--accent-ink); opacity:.8}
 </style>
 </head>
 <body>
@@ -238,15 +259,6 @@ const EMOJI = {
   Hematology:"🩸", Neurology:"🧠", "Hospital Medicine":"🏥", "General IM":"🩺",
   Rheumatology:"🦴", Oncology:"🎗️", Connections:"🔗", References:"📄"
 };
-const TOOLS = [
-  {f:"antibiotic_advisor.html",   t:"Antibiotic Advisor",     s:"Interactive empiric picker",  i:"💊"},
-  {f:"admission_orders.html",     t:"Admission Orders",       s:"Interactive order sets",      i:"📋"},
-  {f:"aki_analyzer.html",         t:"AKI Analyzer",           s:"Stepwise AKI workup",         i:"🫘"},
-  {f:"acid_base_analyzer.html",   t:"Acid–Base Analyzer",     s:"ABG interpretation",          i:"🧪"},
-  {f:"hyponatremia_analyzer.html",t:"Hyponatremia Analyzer",  s:"Diagnostic algorithm",        i:"🧂"},
-  {f:"hyponatremia_mgmt.html",    t:"Hyponatremia Mgmt",      s:"Correction & monitoring",     i:"📈"},
-  {f:"hypokalemia_analyzer.html", t:"Hypokalemia Analyzer",   s:"Workup & repletion",          i:"🍌"}
-];
 const FEATURES = [
   {key:"labs",       t:"Lab Workups",      s:"First panel + branches", i:"🧪"},
   {key:"differentials",t:"Differentials",  s:"By chief complaint",      i:"🔍"},
@@ -381,7 +393,7 @@ const clearS=document.getElementById("clearS");
 
 function catList(){ // ordered categories with counts (non-ref)
   const counts={};
-  NOTES.forEach(n=>{ if(n.ref)return; counts[n.cat]=(counts[n.cat]||0)+1; });
+  NOTES.forEach(n=>{ if(n.ref||n.cat==="Cardinal Manifestations")return; counts[n.cat]=(counts[n.cat]||0)+1; });
   const order=BUNDLE.catOrder.filter(c=>counts[c]);
   Object.keys(counts).forEach(c=>{ if(!order.includes(c))order.push(c); });
   return order.map(c=>({cat:c,n:counts[c]}));
@@ -391,31 +403,26 @@ function featNote(key){ return NOTES.find(n=>n.feature===key); }
 function goHome(){
   setChrome("IM Toolkit",false); setTab("home");
   let h="<div class='sec'>Quick Access</div><div class='qgrid'>";
-  FEATURES.forEach(f=>{ const n=featNote(f.key); if(!n)return;
-    const wide=f.key==="scores";
-    h+=`<div class="qcard ${wide?'wide':''}" data-nav="${n.i}"><div class="qi">${f.i}</div><div><div class="qt">${f.t}</div><div class="qs">${f.s}</div></div></div>`;
-  });
+  h+=`<a class="qcard" href="antibiotic_advisor.html"><div class="qi">💊</div><div><div class="qt">Antibiotic Advisor</div><div class="qs">Interactive empiric picker</div></div></a>`;
+  h+=`<a class="qcard" href="admission_orders.html"><div class="qi">📋</div><div><div class="qt">Admission Orders</div><div class="qs">Interactive order sets</div></div></a>`;
+  h+=`<a class="qcard wide" href="#/workflows"><div class="qi">☰</div><div style="flex:1"><div class="qt">Workflows</div><div class="qs">By specialty</div></div></a>`;
+  if((BUNDLE.cmGroups||[]).length) h+=`<a class="qcard wide" href="#/cm"><div class="qi">🔍</div><div style="flex:1"><div class="qt">Cardinal Manifestations</div><div class="qs">By presenting symptom</div></div></a>`;
   h+="</div>";
-  h+="<div class='sec'>Interactive Tools</div><div class='qgrid'>";
-  TOOLS.forEach(t=>{
-    h+=`<a class="qcard" href="${t.f}"><div class="qi">${t.i}</div><div><div class="qt">${t.t}</div><div class="qs">${t.s}</div></div></a>`;
+  h+="<div class='sec'>Workflows by Specialty</div><div class='sgrid'>";
+  catList().forEach(({cat,n})=>{
+    h+=`<div class="stile" data-cat="${encodeURIComponent(cat)}"><span class="em">${EMOJI[cat]||"📁"}</span><div class="snm">${cat}</div><span class="cnt">${n} note${n>1?'s':''}</span></div>`;
   });
   h+="</div>";
   const rec=LS.get("recent",[]).map(p=>NOTES[PATH2IDX[typeof p==="number"?(NOTES[p]&&NOTES[p].path):p]]).filter(Boolean);
   if(rec.length){ h+="<div class='sec'>Recently Viewed</div>"+rowsHtml(rec.slice(0,5)); }
-  h+="<div class='sec'>Workflows by Specialty</div><div class='slist'>";
-  catList().forEach(({cat,n})=>{
-    h+=`<div class="srow" data-cat="${encodeURIComponent(cat)}"><span class="em">${EMOJI[cat]||"📁"}</span><span class="snm">${cat}</span><span class="cnt">${n}</span><span class="chev">›</span></div>`;
-  });
-  h+="</div>";
   h+=`<div class="foot">Updated ${BUNDLE.generated} · ${BUNDLE.count} notes<br>Evidence-based · verify against current guidelines</div>`;
   view.innerHTML=h; window.scrollTo(0,0);
 }
 function goWorkflows(){
   setChrome("Workflows",false); setTab("workflows");
-  let h="<div class='slist'>";
+  let h="<div class='sgrid'>";
   catList().forEach(({cat,n})=>{
-    h+=`<div class="srow" data-cat="${encodeURIComponent(cat)}"><span class="em">${EMOJI[cat]||"📁"}</span><span class="snm">${cat}</span><span class="cnt">${n}</span><span class="chev">›</span></div>`;
+    h+=`<div class="stile" data-cat="${encodeURIComponent(cat)}"><span class="em">${EMOJI[cat]||"📁"}</span><div class="snm">${cat}</div><span class="cnt">${n} note${n>1?'s':''}</span></div>`;
   });
   view.innerHTML=h+"</div>"; window.scrollTo(0,0);
 }
@@ -426,6 +433,22 @@ function goCat(cat){
   let h=rowsHtml(list);
   if(refs.length){ h+="<div class='sec'>Reference articles</div>"+rowsHtml(refs); }
   view.innerHTML=h||"<div class='empty'>No notes.</div>"; window.scrollTo(0,0);
+}
+function goCM(){
+  setChrome("Cardinal Manifestations",true);
+  const groups=BUNDLE.cmGroups||[];
+  if(!groups.length){ view.innerHTML="<div class='empty'>No cardinal manifestation notes.</div>"; window.scrollTo(0,0); return; }
+  let h="";
+  if(BUNDLE.cmMoc!=null && NOTES[BUNDLE.cmMoc]){
+    h+="<div class='sec'>Overview</div><div class='nlist'>"+
+       `<div class="nrow" data-nav="${BUNDLE.cmMoc}"><div class="nt"><b>Full map &amp; overlap table</b><small>Cardinal Manifestations · index</small></div></div></div>`;
+  }
+  groups.forEach(gr=>{
+    const list=gr.items.map(i=>NOTES[i]).filter(Boolean);
+    if(!list.length)return;
+    h+="<div class='sec'>"+escH(gr.g)+"</div>"+rowsHtml(list);
+  });
+  view.innerHTML=h||"<div class='empty'>No cardinal manifestation notes.</div>"; window.scrollTo(0,0);
 }
 function goFavorites(){
   setChrome("Saved",false); setTab("favorites");
@@ -569,6 +592,7 @@ function route(){
   const hash=location.hash.slice(1); const parts=hash.split("/").filter(Boolean);
   if(parts[0]==="n"){ goNote(parts[1]); }
   else if(parts[0]==="cat"){ goCat(decodeURIComponent(parts[1]||"")); }
+  else if(parts[0]==="cm"){ goCM(); }
   else if(parts[0]==="workflows"){ goWorkflows(); }
   else if(parts[0]==="favorites"){ goFavorites(); }
   else if(parts[0]==="about"){ goAbout(); }
@@ -639,7 +663,32 @@ route();
 
 /* offline support */
 if("serviceWorker" in navigator && location.protocol==="https:"){
-  navigator.serviceWorker.register("sw.js").catch(()=>{});
+  /* update banner: a rebuild ships a new sw.js; once it has cached the new
+     build it waits, and we offer a one-tap refresh instead of silently
+     serving the old content until the next launch */
+  const bar=document.createElement("div");
+  bar.id="updBar"; bar.setAttribute("role","status");
+  bar.innerHTML='<span>Updated content available</span><button id="updGo">Refresh</button><button id="updX" aria-label="Dismiss">✕</button>';
+  document.body.appendChild(bar);
+  let waitingSW=null, reloading=false;
+  const hadController=!!navigator.serviceWorker.controller;
+  const offer=sw=>{ waitingSW=sw; bar.classList.add("show"); };
+  bar.querySelector("#updGo").onclick=()=>{ if(waitingSW) waitingSW.postMessage("SKIP_WAITING"); else location.reload(); };
+  bar.querySelector("#updX").onclick=()=>bar.classList.remove("show");
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    // only reload for an upgrade, not the very first install
+    if(reloading || !hadController) return; reloading=true; location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").then(reg=>{
+    const watch=sw=>sw.addEventListener("statechange",()=>{
+      if(sw.state==="installed" && navigator.serviceWorker.controller) offer(sw);
+    });
+    if(reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+    if(reg.installing) watch(reg.installing);
+    reg.addEventListener("updatefound",()=>{ if(reg.installing) watch(reg.installing); });
+    // home-screen apps can stay open for days: re-check when brought back to the foreground
+    document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") reg.update().catch(()=>{}); });
+  }).catch(()=>{});
 }
 </script>
 </body>

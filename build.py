@@ -36,3 +36,13 @@ if needle not in template:
 out = template.replace(needle, MARKER + json.dumps(data, ensure_ascii=False))
 open(OUT, "w", encoding="utf-8").write(out)
 print(f"OK: wrote {OUT} ({len(out):,} bytes, {data['count']} notes, build {data['generated']})")
+
+# stamp sw.js with a fresh build id so installed copies show the update banner
+import os
+if os.path.exists("sw-template.js"):
+    sw = open("sw-template.js", encoding="utf-8").read()
+    if "__BUILD__" not in sw:
+        sys.exit("ERROR: __BUILD__ placeholder not found in sw-template.js")
+    build_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    open("sw.js", "w", encoding="utf-8").write(sw.replace("__BUILD__", build_id))
+    print(f"OK: wrote sw.js (build {build_id}) - upload it with {OUT}")
