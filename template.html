@@ -182,6 +182,22 @@ table{border-collapse:collapse; width:100%; font-size:14px; min-width:100%}
 th,td{border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top}
 th{background:var(--card2); font-weight:700; white-space:nowrap}
 tr:last-child td{border-bottom:none}
+/* Cardinal Manifestations list: filter + sticky group chips (2026-12-05) */
+.cmfilter{width:100%; box-sizing:border-box; margin:4px 0 2px; padding:10px 14px; font-size:16px; border-radius:12px;
+  border:1px solid var(--line); background:var(--card); color:var(--ink)}
+.cmgrp{scroll-margin-top:120px}
+/* Differential tables → stacked cards on phones (2026-12-05) */
+@media (max-width:640px){
+  .tbl-wrap.ddx{border:none; overflow:visible}
+  .ddx table, .ddx tbody, .ddx tr, .ddx td{display:block; width:100%}
+  .ddx thead{display:none}
+  .ddx tr{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:9px 12px; margin:0 0 9px}
+  .ddx td{border:none; padding:3px 0}
+  .ddx td:first-child{font-weight:700; font-size:15px; padding-bottom:5px; margin-bottom:3px; border-bottom:1px solid var(--line)}
+  .ddx td:not(:first-child)::before{content:attr(data-label) ": "; font-weight:700; color:var(--muted); font-size:12px;
+    text-transform:uppercase; letter-spacing:.3px}
+  .ddx td:empty{display:none}
+}
 blockquote{margin:.6em 0; padding:.4em .9em; border-left:3px solid var(--line); color:var(--muted)}
 .callout{margin:.7em 0; border-radius:12px; padding:11px 13px; border:1px solid var(--line)}
 .callout .ct{font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; display:flex; gap:6px; align-items:center}
@@ -438,17 +454,38 @@ function goCM(){
   setChrome("Cardinal Manifestations",true);
   const groups=BUNDLE.cmGroups||[];
   if(!groups.length){ view.innerHTML="<div class='empty'>No cardinal manifestation notes.</div>"; window.scrollTo(0,0); return; }
-  let h="";
+  // filter box + sticky group chips (2026-12-05) for one-thumb navigation
+  let h=`<input id="cmFilter" class="cmfilter" type="search" placeholder="Filter symptoms…" aria-label="Filter symptoms" autocomplete="off" autocorrect="off" autocapitalize="off">`;
+  h+="<div class='pillbar' id='cmChips'>";
+  groups.forEach((gr,k)=>{ h+=`<button class="pill" data-cmg="cmg${k}">${escH(gr.g.split(/\s*\/\s*/)[0])}</button>`; });
+  h+="</div>";
   if(BUNDLE.cmMoc!=null && NOTES[BUNDLE.cmMoc]){
-    h+="<div class='sec'>Overview</div><div class='nlist'>"+
-       `<div class="nrow" data-nav="${BUNDLE.cmMoc}"><div class="nt"><b>Full map &amp; overlap table</b><small>Cardinal Manifestations · index</small></div></div></div>`;
+    h+="<div class='cmgrp' id='cmgOverview'><div class='sec'>Overview</div><div class='nlist'>"+
+       `<div class="nrow" data-nav="${BUNDLE.cmMoc}"><div class="nt"><b>Full map &amp; overlap table</b><small>Cardinal Manifestations · index</small></div></div></div></div>`;
   }
-  groups.forEach(gr=>{
+  groups.forEach((gr,k)=>{
     const list=gr.items.map(i=>NOTES[i]).filter(Boolean);
     if(!list.length)return;
-    h+="<div class='sec'>"+escH(gr.g)+"</div>"+rowsHtml(list);
+    h+=`<div class="cmgrp" id="cmg${k}"><div class='sec'>${escH(gr.g)}</div>${rowsHtml(list)}</div>`;
   });
-  view.innerHTML=h||"<div class='empty'>No cardinal manifestation notes.</div>"; window.scrollTo(0,0);
+  h+="<div class='empty' id='cmNone' style='display:none'>No matching symptoms.</div>";
+  view.innerHTML=h; window.scrollTo(0,0);
+  const chips=document.getElementById("cmChips");
+  chips.style.top=(document.querySelector("header").offsetHeight-1)+"px";
+  chips.onclick=e=>{ const b=e.target.closest("[data-cmg]"); if(!b)return;
+    const g=document.getElementById(b.dataset.cmg); if(g) g.scrollIntoView({behavior:"smooth",block:"start"});
+    chips.querySelectorAll(".pill").forEach(p=>p.classList.toggle("active",p===b)); };
+  const f=document.getElementById("cmFilter");
+  f.oninput=()=>{
+    const toks=f.value.trim().toLowerCase().split(/\s+/).filter(Boolean); let any=false;
+    view.querySelectorAll(".cmgrp").forEach(g=>{ let shown=0;
+      g.querySelectorAll(".nrow").forEach(r=>{ const n=NOTES[+r.dataset.nav];
+        const hay=((n?n.title:"")+" "+((n&&n.aliases)||[]).join(" ")).toLowerCase();
+        const ok=toks.every(t=>hay.includes(t)); r.style.display=ok?"":"none"; if(ok)shown++; });
+      g.style.display=shown?"":"none"; if(shown)any=true; });
+    chips.style.display=toks.length?"none":"";
+    document.getElementById("cmNone").style.display=any?"none":"block";
+  };
 }
 function goFavorites(){
   setChrome("Saved",false); setTab("favorites");
@@ -487,7 +524,11 @@ function escH(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
 
 /* icon per section heading — keyword match, first hit wins */
 function secIcon(t){ t=t.toLowerCase();
+  if(/immediate|first \d+ ?min|stabiliz|emergen/.test(t)) return "🚨";
   if(/red flag|pitfall|caution|don.?t|avoid|never|mistake/.test(t)) return "🚩";
+  if(/differential|ddx|mimic/.test(t)) return "⚖️";
+  if(/classif|characteri[sz]e|categor/.test(t)) return "🧭";
+  if(/endpoint|resolution/.test(t)) return "✅";
   if(/complication/.test(t)) return "⚠️";
   if(/key concept|pearl|bottom line|summary|tl;?dr/.test(t)) return "💡";
   if(/dos(e|ing)|titrat/.test(t)) return "💉";
@@ -503,13 +544,22 @@ function secIcon(t){ t=t.toLowerCase();
   if(/algorithm|approach|step|flow|framework/.test(t)) return "🧭";
   return "🔹";
 }
-/* wrap each H2 + following content into a collapsible <section class="nsec"> */
+/* wrap each H2 + following content into a collapsible <section class="nsec">.
+   Notes with a single H2 title and H3 steps (e.g. cardinal manifestations)
+   are sectioned on their H3s instead; those H3s are promoted to H2 so the
+   existing section styles, pill bar, and tap handlers apply unchanged. */
 function sectionize(art){
-  if(art.querySelectorAll("h2").length<2) return [];
+  let lvl="H2";
+  if(art.querySelectorAll(":scope>h2").length<2){
+    if(art.querySelectorAll(":scope>h3").length<2) return [];
+    lvl="H3";
+  }
   const kids=[...art.childNodes]; const frag=document.createDocumentFragment();
   let body=null; const secs=[];
   kids.forEach(node=>{
-    if(node.nodeType===1&&node.tagName==="H2"){
+    if(node.nodeType===1&&node.tagName===lvl){
+      if(lvl==="H3"){ const h2=document.createElement("h2"); h2.id=node.id;
+        while(node.firstChild) h2.appendChild(node.firstChild); node=h2; }
       const sec=document.createElement("section"); sec.className="nsec"; sec.id="sec"+secs.length;
       const txt=document.createElement("span"); txt.className="htext";
       while(node.firstChild) txt.appendChild(node.firstChild);
@@ -524,6 +574,11 @@ function sectionize(art){
   art.textContent=""; art.append(frag);
   return secs;
 }
+/* short pill text: "Step 3: Differential Diagnosis:" → "Differential Diagnosis" */
+function pillLabel(t){
+  const s=t.replace(/^step\s*\d+\s*[:.\-–—]\s*/i,"").replace(/\s*\([^)]*\)/g,"").replace(/[:\s]+$/,"").trim();
+  return s.length>28 ? s.slice(0,26).trim()+"…" : (s||t);
+}
 function goNote(i){ i=+i; const n=NOTES[i]; if(!n){goHome();return;}
   pushRecent(i);
   setChrome(n.title,true);
@@ -532,12 +587,20 @@ function goNote(i){ i=+i; const n=NOTES[i]; if(!n){goHome();return;}
   h+="<article>"+render(n.body)+"</article>";
   view.innerHTML=h;
   const art=view.querySelector("article");
+  // differential-style tables (first column = diagnosis/cause, ≥3 columns) become cards on phones
+  art.querySelectorAll(".tbl-wrap").forEach(w=>{
+    const ths=[...w.querySelectorAll("thead th")];
+    if(ths.length<3 || !/diagnos|differential|ddx|condition|cause|etiolog|mimic/i.test(ths[0].textContent)) return;
+    w.classList.add("ddx");
+    const labels=ths.map(th=>th.textContent.trim());
+    w.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,k)=>td.setAttribute("data-label",labels[k]||"")));
+  });
   // collapsible sections + sticky pill bar for jumping around long workflows
   const secs=sectionize(art);
   if(secs.length>=2){
     let pills="<div class='pillbar' id='pills'>";
     secs.forEach((s,k)=>{ const t=s.querySelector(".htext").textContent.trim();
-      pills+=`<button class="pill${k===0?' active':''}" data-sec="sec${k}">${secIcon(t)} ${escH(t)}</button>`; });
+      pills+=`<button class="pill${k===0?' active':''}" data-sec="sec${k}">${secIcon(t)} ${escH(pillLabel(t))}</button>`; });
     pills+=`<button class="pill" id="toggleAll" aria-label="Collapse or expand all sections">⊟ all</button></div>`;
     art.insertAdjacentHTML("beforebegin",pills);
     document.getElementById("pills").style.top=(document.querySelector("header").offsetHeight-1)+"px";
