@@ -3,7 +3,7 @@
    The build stamps a fresh BUILD id on every rebuild, so the browser sees a
    new sw.js, installs it in the background, and the page shows an
    "update available" banner. Tapping it activates the new version. */
-const BUILD = "20261205-215341";
+const BUILD = "20261205-224927";
 const CACHE = "imtk-" + BUILD;
 const CORE = [
   "./",
