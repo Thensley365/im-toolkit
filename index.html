@@ -249,9 +249,6 @@ const EMOJI = {
   Hematology:"🩸", Neurology:"🧠", "Hospital Medicine":"🏥", "General IM":"🩺",
   Rheumatology:"🦴", Oncology:"🎗️", Connections:"🔗", References:"📄"
 };
-const TOOLS = [
-  {f:"admission_orders.html",     t:"Admission Orders",       s:"Interactive order sets",      i:"📋"}
-];
 const FEATURES = [
   {key:"labs",       t:"Lab Workups",      s:"First panel + branches", i:"🧪"},
   {key:"differentials",t:"Differentials",  s:"By chief complaint",      i:"🔍"},
@@ -397,17 +394,13 @@ function goHome(){
   setChrome("IM Toolkit",false); setTab("home");
   let h="<div class='sec'>Quick Access</div><div class='qgrid'>";
   h+=`<a class="qcard" href="antibiotic_advisor.html"><div class="qi">💊</div><div><div class="qt">Antibiotic Advisor</div><div class="qs">Interactive empiric picker</div></div></a>`;
-  h+=`<a class="qcard" href="#/workflows"><div class="qi">☰</div><div><div class="qt">Workflows</div><div class="qs">By specialty</div></div></a>`;
+  h+=`<a class="qcard" href="admission_orders.html"><div class="qi">📋</div><div><div class="qt">Admission Orders</div><div class="qs">Interactive order sets</div></div></a>`;
+  h+=`<a class="qcard wide" href="#/workflows"><div class="qi">☰</div><div style="flex:1"><div class="qt">Workflows</div><div class="qs">By specialty</div></div></a>`;
   if((BUNDLE.cmGroups||[]).length) h+=`<a class="qcard wide" href="#/cm"><div class="qi">🔍</div><div style="flex:1"><div class="qt">Cardinal Manifestations</div><div class="qs">By presenting symptom</div></div></a>`;
   h+="</div>";
   h+="<div class='sec'>Workflows by Specialty</div><div class='sgrid'>";
   catList().forEach(({cat,n})=>{
     h+=`<div class="stile" data-cat="${encodeURIComponent(cat)}"><span class="em">${EMOJI[cat]||"📁"}</span><div class="snm">${cat}</div><span class="cnt">${n} note${n>1?'s':''}</span></div>`;
-  });
-  h+="</div>";
-  h+="<div class='sec'>Interactive Tools</div><div class='qgrid'>";
-  TOOLS.forEach(t=>{
-    h+=`<a class="qcard" href="${t.f}"><div class="qi">${t.i}</div><div><div class="qt">${t.t}</div><div class="qs">${t.s}</div></div></a>`;
   });
   h+="</div>";
   const rec=LS.get("recent",[]).map(p=>NOTES[PATH2IDX[typeof p==="number"?(NOTES[p]&&NOTES[p].path):p]]).filter(Boolean);
