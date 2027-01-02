@@ -1,0 +1,44 @@
+[
+  {
+    "id": "2027-01-02-whats-new",
+    "date": "2027-01-02",
+    "text": "After you tap Refresh, this list shows what changed since your last update.",
+    "pages": []
+  },
+  {
+    "id": "2027-01-02-cardiorenal-dose",
+    "date": "2027-01-02",
+    "text": "Corrected the DOSE trial result: high-dose diuretics gave more diuresis but briefly worsened kidney function.",
+    "pages": ["IM/Workflows/Nephrology/Cardiorenal Syndrome.md"]
+  },
+  {
+    "id": "2027-01-01-cirrhosis-ceftriaxone",
+    "date": "2027-01-01",
+    "text": "Ceftriaxone for upper GI bleeding in cirrhosis is now 2–3 days, longer if infection risk is high (2026 ACG guideline).",
+    "pages": ["IM/Workflows/Antibiotic management.md", "IM/Workflows/Hematology/Anemia/Anemia.md", "IM/Workflows/Hepatology/Variceal Bleeding.md"]
+  },
+  {
+    "id": "2026-12-31-hfref-dose",
+    "date": "2026-12-31",
+    "text": "Corrected the DOSE trial result: more diuresis, a symptom benefit that just missed significance, and a brief worsening of kidney function.",
+    "pages": ["IM/Workflows/Cardiology/Heart Failure/HFrEF.md"]
+  },
+  {
+    "id": "2026-12-31-andexanet-pcc",
+    "date": "2026-12-31",
+    "text": "4-factor PCC replaces andexanet, which is no longer sold in the US. The DOACs page now gives the fixed 2000 unit dose.",
+    "pages": ["IM/Workflows/Cardiology/AFib/Anticoagulation Management.md", "IM/Workflows/Hematology/Anticoagulation Reversal.md", "IM/Reference/Drugs/DOAC.md", "IM/Workflows/Gastroenterology/GI bleed.md", "IM/cardinal manifestations/GI Bleeding.md"]
+  },
+  {
+    "id": "2026-12-30-ich-2026",
+    "date": "2026-12-30",
+    "text": "Updated to the 2026 AHA/ASA guideline, including blood pressure targets, reversal and surgery.",
+    "pages": ["IM/Workflows/Neurology/Intracerebral Hemorrhage.md"]
+  },
+  {
+    "id": "2026-12-30-dka-2024",
+    "date": "2026-12-30",
+    "text": "Updated to the 2024 consensus, including diagnosis, fluids, potassium, insulin and when DKA counts as resolved.",
+    "pages": ["IM/Workflows/Endocrinology/DKA.md"]
+  }
+]
