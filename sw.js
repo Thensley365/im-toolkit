@@ -3,7 +3,7 @@
    The build stamps a fresh BUILD id on every rebuild, so the browser sees a
    new sw.js, installs it in the background, and the page shows an
    "update available" banner. Tapping it activates the new version. */
-const BUILD = "20270102-050904";
+const BUILD = "20270102-051237";
 const CACHE = "imtk-" + BUILD;
 const CORE = [
   "./",
@@ -25,6 +25,8 @@ self.addEventListener("install", e => {
     const c = await caches.open(CACHE);
     // cache:"reload" skips the HTTP cache so the new build is fetched fresh
     await c.addAll(CORE.map(u => new Request(u, { cache: "reload" })));
+    // "what changed" summaries: nice to have, so a miss must not block the update
+    await c.add(new Request("./changes.json", { cache: "reload" })).catch(() => {});
     // pre-banner installs ("imtk-v1") have no banner to tap — take over at once
     if (await caches.has("imtk-v1")) self.skipWaiting();
   })());

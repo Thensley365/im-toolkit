@@ -236,6 +236,23 @@ nav.tabs button.active{color:var(--accent)}
 #updBar button{border:none; border-radius:10px; padding:7px 12px; font-weight:700; font-size:13px; cursor:pointer}
 #updGo{background:var(--accent-ink); color:var(--accent)}
 #updX{background:transparent; color:var(--accent-ink); opacity:.8}
+/* "What changed" list — shown after an update until dismissed (2027-01-02) */
+#newBox{position:fixed; left:12px; right:12px; bottom:calc(72px + var(--safe-b)); z-index:54; display:none;
+  border-radius:14px; background:var(--card); color:var(--ink); border:1px solid var(--accent); overflow:hidden;
+  box-shadow:0 6px 24px rgba(0,0,0,.25); max-width:520px; margin:0 auto}
+#newBox.show{display:block}
+#updBar.show ~ #newBox{display:none} /* a newer update is waiting: offer that first */
+#newBox .nh{display:flex; align-items:center; background:var(--accent); color:var(--accent-ink)}
+#newBox .nh button{border:none; background:none; color:inherit; font-weight:700; font-size:14px; min-height:44px; padding:0 14px; cursor:pointer}
+#newT{flex:1; text-align:left}
+#newT::after{content:" ▾"}
+#newBox.min #newT::after{content:" ▴"}
+#newBox.min ul{display:none}
+#newBox ul{list-style:none; margin:0; padding:2px 14px; max-height:42vh; overflow-y:auto; -webkit-overflow-scrolling:touch}
+#newBox li{padding:10px 0; font-size:14px; line-height:1.4}
+#newBox li+li{border-top:1px solid var(--line)}
+#newBox li small{color:var(--muted)}
+#newBox li a{color:var(--accent); font-weight:600; cursor:pointer; text-decoration:none}
 </style>
 </head>
 <body>
@@ -724,6 +741,51 @@ clearS.onclick=()=>{ searchEl.value=""; clearS.style.display="none"; searchEl.fo
 
 route();
 
+/* ---------- what changed since this device's last update ----------
+   changes.json holds the written summaries (newest first). Pages that changed
+   without a summary are found by comparing each note with the copy this device
+   last acknowledged, so a vault rebuild lists its edits with no extra step. */
+const wasInstalled=!!(navigator.serviceWorker && navigator.serviceWorker.controller);
+(async()=>{
+  const hash=t=>{ t=t.replace(/\s+/g," ").trim(); let h=5381;
+    for(let k=0;k<t.length;k++) h=(h*33^t.charCodeAt(k))>>>0; return h.toString(36); };
+  const now={}; NOTES.forEach(n=>{ now[n.path]=hash(n.body); });
+  let log=null;
+  try{ const r=await fetch("changes.json"); if(r.ok) log=await r.json(); }catch(e){}
+  const known=Array.isArray(log)?log:[];
+  let st=LS.get("seen",null);
+  const save=()=>LS.set("seen",{h:now, ids:[...new Set([...(st?st.ids:[]),...known.map(c=>c.id)])]});
+  if(!st){
+    if(!wasInstalled){ if(log) save(); return; } // first visit: nothing to compare with
+    st={h:now, ids:[]}; LS.set("seen",st);       // installed before this list existed
+  }
+  let refreshed=false;
+  try{ refreshed=!!sessionStorage.getItem("imtk_refreshed"); sessionStorage.removeItem("imtk_refreshed"); }catch(e){}
+  const fresh=known.filter(c=>!st.ids.includes(c.id));
+  const covered=new Set(fresh.flatMap(c=>c.pages||[]));
+  const link=p=>`<a data-nav="${PATH2IDX[p]}" role="link" tabindex="0">${escH(NOTES[PATH2IDX[p]].title)}</a>`;
+  const items=fresh.map(c=>{
+    const pages=(c.pages||[]).filter(p=>PATH2IDX[p]!==undefined).map(link).join(", ");
+    return `${pages?pages+"<br>":""}${escH(c.text)} <small>${escH(c.date)}</small>`; });
+  const auto=Object.keys(now).filter(p=>now[p]!==st.h[p] && !covered.has(p))
+    .map(p=>`${link(p)} <small>${st.h[p]===undefined?"new page":"edited"}</small>`);
+  Object.keys(st.h).filter(p=>now[p]===undefined && !covered.has(p))
+    .forEach(p=>auto.push(`${escH(p.split("/").pop().replace(/\.md$/i,""))} <small>removed or renamed</small>`));
+  items.push(...auto.slice(0,12));
+  if(auto.length>12) items.push(`<small>and ${auto.length-12} more pages</small>`);
+  if(!items.length){ if(!refreshed) return; items.push("No pages changed in this update."); }
+  const box=document.createElement("div");
+  box.id="newBox"; box.setAttribute("role","region"); box.setAttribute("aria-label","What changed");
+  box.innerHTML='<div class="nh"><button id="newT" aria-expanded="true">Updated: what changed</button><button id="newX" aria-label="Dismiss">✕</button></div>'+
+    `<ul><li>${items.join("</li><li>")}</li></ul>`;
+  document.body.appendChild(box); box.classList.add("show");
+  const fold=m=>{ box.classList.toggle("min",m); box.querySelector("#newT").setAttribute("aria-expanded",String(!m)); };
+  box.querySelector("#newT").onclick=()=>fold(!box.classList.contains("min"));
+  box.querySelector("#newX").onclick=()=>{ save(); box.remove(); };
+  box.addEventListener("click",e=>{ if(e.target.closest("[data-nav]")) fold(true); });
+  box.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches("[data-nav]")) e.target.click(); });
+})();
+
 /* offline support */
 if("serviceWorker" in navigator && location.protocol==="https:"){
   /* update banner: a rebuild ships a new sw.js; once it has cached the new
@@ -736,7 +798,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){
   let waitingSW=null, reloading=false;
   const hadController=!!navigator.serviceWorker.controller;
   const offer=sw=>{ waitingSW=sw; bar.classList.add("show"); };
-  bar.querySelector("#updGo").onclick=()=>{ if(waitingSW) waitingSW.postMessage("SKIP_WAITING"); else location.reload(); };
+  bar.querySelector("#updGo").onclick=()=>{ try{sessionStorage.setItem("imtk_refreshed","1")}catch(e){} if(waitingSW) waitingSW.postMessage("SKIP_WAITING"); else location.reload(); };
   bar.querySelector("#updX").onclick=()=>bar.classList.remove("show");
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
     // only reload for an upgrade, not the very first install
